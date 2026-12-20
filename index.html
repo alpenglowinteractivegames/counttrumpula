@@ -136,6 +136,7 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-us
 .caveFlight #state:empty{display:none}
 .caveFlight #state.rollNow:not([hidden]):not(:empty){color:#fff;background:#b11335;border:2px solid #ffe598}
 .caveFlight #drained{display:none}
+@media (pointer:coarse){#jump{display:none}}
 </style>
 <canvas></canvas>
 <aside id="studio">
@@ -152,7 +153,7 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-us
 <svg viewBox="0 0 100 100" aria-hidden="true">
  <path d="M43 13 50 6 57 13ZM43 87 50 94 57 87ZM13 43 6 50 13 57ZM87 43 94 50 87 57Z"/>
  <circle cx="50" cy="50" r="34" fill="none" stroke="#fff4db55"/>
-</svg><div id="thumb"></div></div><button id="jump" hidden>JUMP ↑</button><footer><select aria-label="Choose level" id="pick"></select><button id="go"></button><button id="restartLevel">RESTART LEVEL</button><button id="mainMenu">MAIN MENU</button><p class="phoneHelp">Left thumb to steer · Right thumb to jump<br>Stay in shade · Bite rabbits</p><p class="desktopHelp">WASD / arrows or drag · Space to jump · Stay in shade · Bite rabbits</p></footer>
+</svg><div id="thumb"></div></div><button id="jump" hidden>JUMP ↑</button><footer><select aria-label="Choose level" id="pick"></select><button id="go"></button><button id="restartLevel">RESTART LEVEL</button><button id="mainMenu">MAIN MENU</button><p class="phoneHelp">Drag to steer · Lift and retap to jump or roll<br>Stay in shade · Bite rabbits</p><p class="desktopHelp">WASD / arrows or drag · Space to jump · Stay in shade · Bite rabbits</p></footer>
 <script>
 const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),pi=Math.PI
 let W,H,F,Y,x=0,t=0,d=0,l=1,mode='intro',keys={},target=null,particles=[],taken=new Set(),age=0,notice=0,hot=0
@@ -1510,7 +1511,7 @@ function caveFrame(dt){
  }
  next=caveEvents.find(e=>e[0]>t)
  if(next)next=flightObstacle(next)
- const left=next?next[0]-t:Infinity,button=matchMedia('(any-pointer:coarse),(max-width:950px)').matches?'TAP ROLL NOW':'SPACE · ROLL NOW'
+ const left=next?next[0]-t:Infinity,button=matchMedia('(pointer:coarse)').matches?'LIFT + RETAP TO ROLL':'SPACE · ROLL NOW'
  let message=t<1.9?'DODGE ROCKS · THIRD BURN KILLS':''
  if(next&&left<1.74){
   if(next[1]==='wall')message=left<=.82?(rolling&&rollAt+.86>=next[0]?'ROLLING!':button):'FIRE WALL · GET READY'
@@ -2455,7 +2456,7 @@ function courseHurdle(b,kind,w){
 }
 
 const places=['Twilight Cemetery','Frostpeak Pass','Ember Island','Moonlit Strait','Midnight Midway','Sunset Plaza','Wildwood Zoo','Valley of the Sphinx','Everything Island','Midnight Abbey','Great Wall','Inferno Flight']
-const order=[0,2,3,4,5,6,7,8,10,1,11,9],scene=()=>order[l-1]
+const order=[0,2,3,4,5,6,7,10,1,11,9,8],scene=()=>order[l-1]
 const challenge=()=>1-Math.pow(.71,l-1)
 const pace=()=>7+3.2*challenge()
 const rabbitStep=()=>17+Math.round(14*challenge())
@@ -2975,7 +2976,20 @@ function showLevels(){
 levelPicker.onchange=()=>{updatePlayLabel();levelPicker.blur()}
 const pad=$('#pad'),thumb=$('#thumb')
 const stick={id:null,x:0,z:0}
+let lastLift=null
+function rememberLift(e,fromPad){
+ lastLift=e.type==="pointerup"&&e.pointerType==="touch"&&mode==="run"&&!enter
+  ?{at:e.timeStamp,x:e.clientX,y:e.clientY,fromPad}:null
+}
+function replant(e){
+ const prev=lastLift
+ lastLift=null
+ if(!prev||e.pointerType!=="touch"||e.timeStamp<prev.at||e.timeStamp-prev.at>400)return false
+ jump()
+ return prev.fromPad&&Math.hypot(e.clientX-prev.x,e.clientY-prev.y)<100
+}
 function releaseSteering(){
+ lastLift=null
  stick.id=null;stick.x=stick.z=0;target=null;keys={}
  thumb.style.transform=''
 }
@@ -2989,12 +3003,13 @@ function steer(e){
  thumb.style.transform='translate('+dx*radius+'px,'+dy*radius+'px)'
 }
 pad.onpointerdown=e=>{
- if(mode!=='run'||enter||stick.id!==null)return
+ if(mode!=='run'||enter||stick.id!==null||target)return
+ replant(e)
  e.preventDefault();target=null;stick.id=e.pointerId;pad.setPointerCapture(e.pointerId);steer(e)
 }
 pad.onpointermove=steer
 pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
- if(stick.id===e.pointerId)releaseSteering()
+ if(stick.id===e.pointerId){releaseSteering();rememberLift(e,true)}
 }
 addEventListener('resize',releaseSteering)
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='run')menu('pause')})
@@ -3048,6 +3063,9 @@ let depth=0,hitUntil=0,struck=new Set()
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 c.onpointerdown=e=>{
  if(mode!=='run'||enter||stick.id!==null||target)return
+ if(replant(e)){
+  stick.id=e.pointerId;pad.setPointerCapture(e.pointerId);steer(e);return
+ }
  c.setPointerCapture(e.pointerId)
  target={id:e.pointerId,cx:(e.clientX-W*.5)/(.42*W),cy:(e.clientY-H*.49)/(.36*H),x:(e.clientX-W/2)*(10+depth)/F,z:depth,start:depth,y:e.clientY}
 }
@@ -3056,7 +3074,7 @@ c.onpointermove=e=>{
  target.cx=(e.clientX-W*.5)/(.42*W);target.cy=(e.clientY-H*.49)/(.36*H);target.z=clamp(target.start+(target.y-e.clientY)*15/H,-2,3)
  target.x=(e.clientX-W/2)*(10+target.z)/F
 }
-c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(target?.id===e.pointerId)target=null}
+c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(target?.id===e.pointerId){target=null;rememberLift(e,false)}}
 function advance(dt){
  if(jumpTime>=0){
   jumpTime+=dt

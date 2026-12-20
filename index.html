@@ -2456,7 +2456,7 @@ function courseHurdle(b,kind,w){
 }
 
 const places=['Twilight Cemetery','Frostpeak Pass','Ember Island','Moonlit Strait','Midnight Midway','Sunset Plaza','Wildwood Zoo','Valley of the Sphinx','Everything Island','Midnight Abbey','Great Wall','Inferno Flight']
-const order=[0,2,3,4,5,6,7,10,1,11,9,8],scene=()=>order[l-1]
+const order=[0,2,3,4,5,6,7,8,10,1,11,9],scene=()=>order[l-1]
 const challenge=()=>1-Math.pow(.71,l-1)
 const pace=()=>7+3.2*challenge()
 const rabbitStep=()=>17+Math.round(14*challenge())
